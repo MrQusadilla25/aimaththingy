@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Messages</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        'ios-blue': '#007AFF',
+                        'ios-gray': '#E9E9EB',
+                        'ios-dark-gray': '#1C1C1E', // Dark mode bubble
+                        'ios-bg': '#FFFFFF',
+                        'ios-dark-bg': '#000000',
+                        'ios-green': '#34C759',
+                    },
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'San Francisco', 'Segoe UI', 'Roboto', 'Helvetica', 'Arial', 'sans-serif'],
+                    },
+                    maxWidth: {
+                        'bubble': '75%',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* iOS-like Scrollbar */
+        ::-webkit-scrollbar {
+            width: 0px;
+            background: transparent;
+        }
+        
+        body {
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Bubble Tails */
+        .bubble-user {
+            border-bottom-right-radius: 4px; 
+        }
+        
+        .bubble-ai {
+            border-bottom-left-radius: 4px;
+        }
+
+        /* Input styling */
+        .ios-input {
+            border-radius: 20px;
+            padding-top: 8px;
+            padding-bottom: 8px;
+            line-height: 20px;
+            max-height: 100px;
+        }
+    </style>
+    <link id="favicon-link" rel="icon" href="">
+</head>
+<body class="bg-ios-bg dark:bg-ios-dark-bg text-black dark:text-white h-screen flex flex-col font-sans overflow-hidden">
+
+    <!-- Security Overlay (White Screen) -->
+    <div id="security-overlay" class="fixed inset-0 bg-white z-[100] cursor-default select-none flex items-center justify-center">
+        <!-- Totally white as requested, no text hint -->
+    </div>
+
+    <!-- iOS Header -->
+    <header class="bg-ios-bg/90 dark:bg-ios-dark-bg/90 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 p-2 pt-10 sticky top-0 z-10 flex justify-between items-center transition-colors duration-300">
+        <div class="flex items-center text-ios-blue cursor-pointer -ml-1">
+            <i data-lucide="chevron-left" class="w-8 h-8"></i>
+            <span class="text-lg -ml-1">Filters</span>
+        </div>
+        
+        <div class="flex flex-col items-center">
+            <div class="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center mb-1 overflow-hidden">
+                <span class="text-sm font-bold text-white">MA</span>
+            </div>
+            <div class="flex flex-col items-center">
+                <span class="text-xs font-semibold text-black dark:text-white">Math AI</span>
+                <i data-lucide="chevron-right" class="w-3 h-3 text-gray-400 mt-[1px]"></i>
+            </div>
+        </div>
+
+        <button id="settings-toggle" class="p-2 rounded-full text-ios-blue hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+            <i data-lucide="info" class="w-6 h-6"></i>
+        </button>
+    </header>
+
+    <!-- Settings Drawer (Hidden by Default) -->
+    <div id="settings-drawer" class="fixed inset-0 bg-black bg-opacity-50 z-20 hidden backdrop-blur-sm transition-opacity">
+        <div class="absolute right-0 top-0 w-80 h-full bg-ios-bg dark:bg-gray-900 shadow-2xl p-6 overflow-y-auto transform transition-transform duration-300 translate-x-0">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-bold">Settings</h2>
+                <button id="settings-close" class="p-2 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 hover:text-gray-800 dark:hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Theme Toggle -->
+            <div class="mb-6 p-4 rounded-2xl bg-gray-50 dark:bg-gray-800">
+                <label class="block text-sm font-semibold text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wider">Appearance</label>
+                <button id="theme-toggle" class="w-full py-3 px-4 rounded-xl flex items-center justify-between transition-all bg-white dark:bg-gray-700 shadow-sm border border-gray-100 dark:border-gray-600">
+                    <div class="flex items-center">
+                        <i id="theme-icon" data-lucide="sun" class="w-5 h-5 mr-3 text-ios-blue"></i>
+                        <span id="theme-text" class="font-medium">Light Mode</span>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Custom Tab Name -->
+            <div class="mb-6 p-4 rounded-2xl bg-gray-50 dark:bg-gray-800">
+                <label class="block text-sm font-semibold text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wider">Tab Cloaking</label>
+                <input type="text" id="custom-title" placeholder="Custom Tab Title..." class="w-full p-3 border border-gray-200 dark:border-gray-600 rounded-xl dark:bg-gray-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-ios-blue mb-2">
+                <button id="apply-custom-title" class="w-full bg-ios-blue text-white font-semibold py-2 rounded-xl hover:bg-blue-600 transition-colors">Set Title</button>
+            </div>
+
+            <!-- Presets -->
+            <div class="mb-6 p-4 rounded-2xl bg-gray-50 dark:bg-gray-800">
+                <label class="block text-sm font-semibold text-gray-500 dark:text-gray-400 mb-3 uppercase tracking-wider">Presets</label>
+                <div class="space-y-2">
+                    <button data-preset="test1" class="apply-preset w-full text-left px-4 py-3 rounded-xl bg-white dark:bg-gray-700 border border-gray-100 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center">
+                        <span class="w-2 h-2 rounded-full bg-green-500 mr-3"></span> Classroom Cloak
+                    </button>
+                    <button data-preset="test2" class="apply-preset w-full text-left px-4 py-3 rounded-xl bg-white dark:bg-gray-700 border border-gray-100 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center">
+                        <span class="w-2 h-2 rounded-full bg-purple-500 mr-3"></span> CoolTabbyTim
+                    </button>
+                    <button data-preset="reset" class="apply-preset w-full text-left px-4 py-3 rounded-xl bg-white dark:bg-gray-700 border border-gray-100 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 transition-colors flex items-center">
+                        <span class="w-2 h-2 rounded-full bg-red-500 mr-3"></span> Reset Defaults
+                    </button>
+                </div>
+            </div>
+
+            <!-- About:Blank Cloak Feature -->
+            <div class="p-4 rounded-2xl bg-gray-50 dark:bg-gray-800">
+                <label class="block text-sm font-semibold text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wider">Emergency Cloak</label>
+                <p class="text-xs text-gray-500 dark:text-gray-400 mb-3">Opens in about:blank to hide from history.</p>
+                <button id="about-blank-toggle" class="w-full bg-red-500 text-white font-semibold py-2 rounded-xl hover:bg-red-600 transition-colors">Open Cloaked Tab</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Chat Area -->
+    <main class="flex-grow flex flex-col relative overflow-hidden bg-ios-bg dark:bg-black">
+        
+        <!-- Timestamp -->
+        <div class="text-center py-4">
+            <span class="text-xs font-medium text-gray-400 dark:text-gray-500">Today <span id="current-time"></span></span>
+        </div>
+
+        <!-- Chat Window -->
+        <div id="chat-window" class="flex-grow overflow-y-auto px-4 pb-4 space-y-2">
+            
+            <!-- Intro Message (AI Style) -->
+            <div class="flex justify-start w-full group">
+                 <!-- Avatar (Optional, usually hidden in consecutive messages but good for first) -->
+                <div class="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-600 flex-shrink-0 mr-2 flex items-center justify-center self-end mb-1">
+                    <span class="text-[10px] font-bold text-white">MA</span>
+                </div>
+                <div class="bg-ios-gray dark:bg-ios-dark-gray text-black dark:text-white px-4 py-2 rounded-[18px] bubble-ai max-w-bubble text-[17px] leading-snug">
+                    <p>Hello! Send me a photo or text and I'll help you solve it.</p>
+                </div>
+            </div>
+            
+            <!-- Messages will be injected here -->
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loading-indicator" class="hidden absolute bottom-24 left-12 flex items-center space-x-1 bg-ios-gray dark:bg-ios-dark-gray px-3 py-2 rounded-2xl bubble-ai">
+             <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+             <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+             <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+        </div>
+
+        <!-- Image Preview Area (Pops up above input) -->
+        <div id="image-preview-container" class="hidden px-4 pb-2 bg-ios-bg dark:bg-black/90 backdrop-blur-sm z-10 border-t border-gray-100 dark:border-gray-800">
+            <div class="relative inline-block mt-2">
+                <img id="image-preview-img" class="h-24 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm object-cover" src="" alt="Preview">
+                <button id="remove-image" class="absolute -top-2 -right-2 bg-gray-200 dark:bg-gray-600 text-gray-600 dark:text-gray-200 rounded-full p-1 hover:bg-red-500 hover:text-white transition-colors">
+                    <i data-lucide="x" class="w-3 h-3"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="px-4 py-2 pb-6 bg-ios-bg dark:bg-black/80 backdrop-blur-lg border-t border-gray-200 dark:border-gray-800 flex items-end sticky bottom-0 z-20">
+            
+            <!-- Plus / Add Button -->
+            <label for="image-upload" class="flex-shrink-0 p-2 text-gray-400 hover:text-ios-blue transition-colors cursor-pointer mb-[3px]">
+                <div class="bg-gray-200 dark:bg-gray-700 rounded-full p-1.5">
+                    <i data-lucide="plus" class="w-5 h-5 text-gray-500 dark:text-gray-300"></i>
+                </div>
+                <input type="file" id="image-upload" accept="image/*" class="hidden">
+            </label>
+
+            <!-- Text Input -->
+            <div class="flex-grow mx-2 relative">
+                <textarea id="prompt-input" rows="1" placeholder="iMessage" class="w-full ios-input pl-4 pr-10 border border-gray-300 dark:border-gray-700 rounded-[20px] focus:outline-none focus:border-gray-400 dark:bg-ios-dark-gray dark:text-white resize-none overflow-hidden" style="min-height: 36px;"></textarea>
+                <!-- Mic Icon (Fake) -->
+                <i data-lucide="mic" class="absolute right-3 bottom-2 w-4 h-4 text-gray-400"></i>
+            </div>
+
+            <!-- Send Button -->
+            <button id="send-button" class="flex-shrink-0 mb-[3px] p-2 rounded-full bg-ios-blue text-white hover:bg-blue-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed transform active:scale-95 transition-transform" disabled>
+                <i data-lucide="arrow-up" class="w-5 h-5 font-bold"></i>
+            </button>
+        </div>
+    </main>
+
+    <!-- JavaScript Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global Firebase Vars
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const authToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        const apiKey = ""; 
+
+        let db = null;
+        let auth = null;
+        let userId = null;
+
+        // --- Security Check Logic (Auto Blank) ---
+        (function() {
+            const overlay = document.getElementById('security-overlay');
+            let lPressCount = 0;
+            const requiredPresses = 3;
+            const timeLimit = 2000; // 2 seconds
+
+            // Listen for key presses
+            const keyHandler = (e) => {
+                if (e.key.toLowerCase() === 'l') {
+                    lPressCount++;
+                    if (lPressCount >= requiredPresses) {
+                        // Success: Remove overlay
+                        overlay.style.opacity = '0';
+                        setTimeout(() => {
+                            overlay.remove();
+                            document.removeEventListener('keydown', keyHandler);
+                        }, 500); // Fade out duration
+                    }
+                }
+            };
+
+            document.addEventListener('keydown', keyHandler);
+
+            // Timer to fail
+            setTimeout(() => {
+                if (lPressCount < requiredPresses) {
+                    window.location.href = "https://www.youtube.com";
+                }
+            }, timeLimit);
+        })();
+
+        // --- Firebase Init ---
+        async function initializeFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (authToken) {
+                    await signInWithCustomToken(auth, authToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                userId = auth.currentUser.uid;
+            } catch (error) {
+                console.error("Firebase init failed:", error);
+            }
+        }
+
+        // --- DOM Elements ---
+        const chatWindow = document.getElementById('chat-window');
+        const promptInput = document.getElementById('prompt-input');
+        const sendButton = document.getElementById('send-button');
+        const imageUpload = document.getElementById('image-upload');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreviewImg = document.getElementById('image-preview-img');
+        const removeImageButton = document.getElementById('remove-image');
+        const loadingIndicator = document.getElementById('loading-indicator');
+        const faviconLink = document.getElementById('favicon-link');
+        const settingsDrawer = document.getElementById('settings-drawer');
+        const settingsToggle = document.getElementById('settings-toggle');
+        const settingsClose = document.getElementById('settings-close');
+        const themeToggle = document.getElementById('theme-toggle');
+        const themeIcon = document.getElementById('theme-icon');
+        const themeText = document.getElementById('theme-text');
+        const customTitleInput = document.getElementById('custom-title');
+        const applyCustomTitleButton = document.getElementById('apply-custom-title');
+        const applyPresetButtons = document.querySelectorAll('.apply-preset');
+        const aboutBlankToggle = document.getElementById('about-blank-toggle');
+        const currentTimeEl = document.getElementById('current-time');
+
+        let imageBase64 = null;
+        let imageMimeType = null;
+
+        // --- Time Display ---
+        const now = new Date();
+        currentTimeEl.textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+        // --- Utility Functions ---
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // Auto-resize textarea
+        promptInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            if(this.value === '') this.style.height = '36px'; 
+            sendButton.disabled = !(this.value.trim() || imageBase64);
+        });
+
+        function createMessageElement(text, sender, imageBase64 = null, sources = []) {
+            const isUser = sender === 'user';
+            const alignment = isUser ? 'justify-end' : 'justify-start';
+            
+            // iOS Bubble Styles
+            const bubbleClass = isUser 
+                ? 'bg-ios-blue text-white bubble-user' 
+                : 'bg-ios-gray dark:bg-ios-dark-gray text-black dark:text-white bubble-ai';
+            
+            // Avatar logic
+            let avatarHtml = '';
+            if (!isUser) {
+                avatarHtml = `
+                <div class="w-8 h-8 rounded-full bg-gray-300 dark:bg-gray-600 flex-shrink-0 mr-2 flex items-center justify-center self-end mb-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span class="text-[10px] font-bold text-white">MA</span>
+                </div>`;
+            }
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `flex ${alignment} w-full mb-1 group`; // mb-1 for tight stacking
+            
+            const contentHtml = `
+                ${imageBase64 ? `<img src="data:${imageMimeType || 'image/png'};base64,${imageBase64}" class="mb-2 max-w-xs rounded-lg border border-white/20" style="max-height: 200px;">` : ''}
+                <div class="markdown-content text-[17px] leading-snug whitespace-pre-wrap break-words">${text}</div>
+                ${sources.length > 0 ? `
+                    <div class="mt-2 pt-2 border-t border-white/20 text-xs opacity-80">
+                        ${sources.map(s => `<a href="${s.uri}" target="_blank" class="block truncate hover:underline underline-offset-2">🔗 ${s.title}</a>`).join('')}
+                    </div>
+                ` : ''}
+            `;
+
+            messageDiv.innerHTML = `
+                ${!isUser ? avatarHtml : ''}
+                <div class="${bubbleClass} px-4 py-2 rounded-[18px] max-w-bubble shadow-sm relative">
+                    ${contentHtml}
+                    <!-- Tail Hiding/Showing logic handled by CSS classes bubble-user/bubble-ai -->
+                </div>
+            `;
+            
+            chatWindow.appendChild(messageDiv);
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        // --- Theme & Settings Logic ---
+
+        function updateThemeIcon(isDark) {
+            themeIcon.setAttribute('data-lucide', isDark ? 'moon' : 'sun');
+            themeText.textContent = isDark ? 'Dark Mode' : 'Light Mode';
+            lucide.createIcons();
+        }
+
+        function loadTheme() {
+            const isDark = document.documentElement.classList.contains('dark');
+            updateThemeIcon(isDark);
+        }
+
+        themeToggle.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            const isDark = document.documentElement.classList.contains('dark');
+            localStorage.setItem('theme', isDark ? 'dark' : 'light');
+            updateThemeIcon(isDark);
+        });
+
+        if (localStorage.getItem('theme') === 'dark' || (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        }
+        loadTheme();
+
+        // --- Cloaking Logic ---
+
+        function setCookie(name, value, days) {
+            let expires = "";
+            if (days) {
+                const date = new Date();
+                date.setTime(date.getTime() + (days * 24 * 60 * 60 * 1000));
+                expires = "; expires=" + date.toUTCString();
+            }
+            document.cookie = name + "=" + (value || "") + expires + "; path=/; SameSite=Lax";
+        }
+
+        function getCookie(name) {
+            const nameEQ = name + "=";
+            const ca = document.cookie.split(';');
+            for(let i=0; i < ca.length; i++) {
+                let c = ca[i];
+                while (c.charAt(0) === ' ') c = c.substring(1, c.length);
+                if (c.indexOf(nameEQ) === 0) return c.substring(nameEQ.length, c.length);
+            }
+            return null;
+        }
+
+        function applyTabSettings(presetName) {
+            let title = document.title;
+            let favicon = '';
+
+            switch(presetName) {
+                case 'test1':
+                    title = "Google Classroom";
+                    favicon = "https://ssl.gstatic.com/classroom/favicon.png";
+                    break;
+                case 'test2':
+                    title = "CoolTabbyTim";
+                    favicon = "";
+                    break;
+                case 'custom':
+                    title = customTitleInput.value.trim() || 'Messages';
+                    favicon = '';
+                    break;
+                case 'reset':
+                default:
+                    title = 'Messages';
+                    favicon = '';
+                    break;
+            }
+
+            document.title = title;
+            faviconLink.href = favicon;
+            setCookie('tabPreset', presetName, 365);
+
+            if (presetName === 'custom' && customTitleInput.value.trim()) {
+                 setCookie('customTitle', customTitleInput.value.trim(), 365);
+            }
+        }
+
+        applyPresetButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                applyTabSettings(button.getAttribute('data-preset'));
+                settingsDrawer.classList.add('hidden');
+            });
+        });
+
+        applyCustomTitleButton.addEventListener('click', () => {
+             applyTabSettings('custom');
+             settingsDrawer.classList.add('hidden');
+        });
+
+        function loadPresetFromCookie() {
+            const preset = getCookie('tabPreset');
+            const customTitle = getCookie('customTitle');
+            if (preset === 'custom' && customTitle) customTitleInput.value = customTitle;
+            applyTabSettings(preset || 'reset');
+        }
+
+        aboutBlankToggle.addEventListener('click', () => {
+            const htmlContent = document.documentElement.outerHTML;
+            const blankWindow = window.open('about:blank', '_blank');
+            if (blankWindow) {
+                blankWindow.document.write(htmlContent);
+                blankWindow.document.close();
+            } else {
+                alert("Allow popups for cloaking.");
+            }
+        });
+
+        // --- AI API Logic ---
+
+        async function handleGeminiRequest() {
+            const userPrompt = promptInput.value.trim();
+            if (!userPrompt && !imageBase64) return;
+
+            // Display User Message
+            createMessageElement(userPrompt, 'user', imageBase64);
+
+            // Cleanup Input UI
+            promptInput.value = '';
+            promptInput.style.height = '36px'; // Reset height
+            sendButton.disabled = true;
+            loadingIndicator.classList.remove('hidden');
+            
+            // Hide preview
+            const currentImageBase64 = imageBase64;
+            const currentImageMime = imageMimeType;
+            imageBase64 = null;
+            imageMimeType = null;
+            imageUpload.value = '';
+            imagePreviewContainer.classList.add('hidden');
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            const chatParts = [{ text: userPrompt }];
+            if (currentImageBase64 && currentImageMime) {
+                chatParts.unshift({
+                    inlineData: {
+                        mimeType: currentImageMime,
+                        data: currentImageBase64
+                    }
+                });
+            }
+
+            const payload = {
+                contents: [{ parts: chatParts }],
+                tools: [{ "google_search": {} }],
+                systemInstruction: {
+                    parts: [{ text: "You are a helpful math and school tutor named 'Math AI'. Keep responses concise, formatted nicely, and helpful for students." }]
+                },
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const data = await response.json();
+                loadingIndicator.classList.add('hidden');
+
+                const candidate = data.candidates?.[0];
+                if (candidate?.content?.parts?.[0]?.text) {
+                    const text = candidate.content.parts[0].text;
+                    // Format bold text
+                    const formattedText = text
+                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                        .replace(/\*(.*?)\*/g, '<em>$1</em>');
+                    
+                    // Extract sources
+                    let sources = [];
+                    if (candidate.groundingMetadata?.groundingAttributions) {
+                        sources = candidate.groundingMetadata.groundingAttributions
+                            .map(a => ({ uri: a.web?.uri, title: a.web?.title }))
+                            .filter(s => s.uri && s.title);
+                    }
+
+                    createMessageElement(formattedText, 'gemini', null, sources);
+                } else {
+                    createMessageElement("I couldn't quite get that. Try again?", 'gemini');
+                }
+
+            } catch (error) {
+                loadingIndicator.classList.add('hidden');
+                console.error(error);
+                createMessageElement("Network error. Please try again.", 'gemini');
+            }
+        }
+
+        // --- Event Listeners ---
+
+        // Image Selection & Preview
+        imageUpload.addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                try {
+                    imageMimeType = file.type;
+                    imageBase64 = await fileToBase64(file);
+                    
+                    // Show Preview
+                    imagePreviewImg.src = `data:${imageMimeType};base64,${imageBase64}`;
+                    imagePreviewContainer.classList.remove('hidden');
+                    sendButton.disabled = false;
+                } catch (e) {
+                    console.error("File error:", e);
+                }
+            }
+        });
+
+        // Remove Image from Preview
+        removeImageButton.addEventListener('click', () => {
+            imageBase64 = null;
+            imageMimeType = null;
+            imageUpload.value = '';
+            imagePreviewContainer.classList.add('hidden');
+            if (!promptInput.value.trim()) sendButton.disabled = true;
+        });
+
+        sendButton.addEventListener('click', handleGeminiRequest);
+
+        promptInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (!sendButton.disabled) handleGeminiRequest();
+            }
+        });
+
+        // Settings Toggle
+        settingsToggle.addEventListener('click', () => {
+            settingsDrawer.classList.remove('hidden');
+        });
+        settingsClose.addEventListener('click', () => {
+            settingsDrawer.classList.add('hidden');
+        });
+
+        // Init
+        window.onload = function() {
+            initApp(); // Custom Init
+            initializeFirebase();
+            loadPresetFromCookie();
+            lucide.createIcons();
+        };
+
+        function initApp() {
+            // Ensure icons are rendered
+            lucide.createIcons();
+        }
+
+    </script>
+</body>
+</html>
